@@ -1693,11 +1693,22 @@ SOFTWARE.
   });
 
   audio.addEventListener("ended", function () {
+    if (userPaused) return;
     try {
       audio.currentTime = START_TIME;
       var p = audio.play();
       if (p && p.catch) p.catch(function () {});
     } catch (e) {}
+  });
+
+  // Seamless loop before track ends so mobile browsers keep playing
+  audio.addEventListener("timeupdate", function () {
+    if (userPaused || audio.paused || !audio.duration) return;
+    if (audio.duration - audio.currentTime <= 0.3) {
+      try {
+        audio.currentTime = START_TIME;
+      } catch (e) {}
+    }
   });
 
   audio.addEventListener("play", function () { setButtonState(true); });
@@ -1729,11 +1740,18 @@ SOFTWARE.
 
   function removeAutoStartListeners() {
     document.removeEventListener("click", onFirstGesture, true);
+    document.removeEventListener("touchstart", onFirstGesture, true);
+    document.removeEventListener("pointerdown", onFirstGesture, true);
     document.removeEventListener("keydown", onFirstGesture, true);
   }
 
   document.addEventListener("click", onFirstGesture, true);
+  document.addEventListener("touchstart", onFirstGesture, true);
+  document.addEventListener("pointerdown", onFirstGesture, true);
   document.addEventListener("keydown", onFirstGesture, true);
+
+  // Try starting automatically on load; browsers that block it will start on first interaction
+  startMusic();
 
   btn.addEventListener("click", function (e) {
     e.stopPropagation();
@@ -1750,10 +1768,9 @@ SOFTWARE.
     }
   });
 
+  // Keep playing across tab switches; resume if the browser paused it automatically
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) {
-      if (!audio.paused) audio.pause();
-    } else if (hasStarted && !userPaused) {
+    if (!document.hidden && hasStarted && !userPaused && audio.paused) {
       var p = audio.play();
       if (p && p.catch) p.catch(function () {});
     }
